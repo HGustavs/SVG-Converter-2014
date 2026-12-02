@@ -1,5 +1,8 @@
 ﻿<?php
 //--------------------------------------------------------------------------
+// Version 4.4.4
+// Fix: PHP8 update / updates  (2026-12-02)
+//--------------------------------------------------------------------------
 // Version 4.4.3
 // Fix: SVG Gradients some time use very long IDs  (2025-01-21)
 //--------------------------------------------------------------------------
@@ -547,7 +550,8 @@ if(isset($_POST['svgname'])||isset($_GET['svgname'])){
 						$graphobj['gradientid']=str_replace("-","",(string)$attrs['id']);
 				}else if($graphelement->getName()=="stop"){
 						$stopcolor=$attrs['style'];
-            if(strlen($stopcolor)==0) $stopcolor=$attrs['stop-color'];
+
+            if($stopcolor === null || $stopcolor === '') $stopcolor=$attrs['stop-color'];
 
 						if(strpos($stopcolor,"#")>=0){
                 $hashpos=strpos($stopcolor,"#");
