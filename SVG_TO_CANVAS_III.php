@@ -2,6 +2,9 @@
 //--------------------------------------------------------------------------
 // Version 4.4.4
 // Fix: PHP8 update / updates  (2026-12-02)
+// Bug: Some times gradient transform is of format "translate(0 585.4) scale(1 -1)" this needs to be processed accordingly
+// Fix: Opacity as <stop stop-opacity="0.199"> translated to RGBA (2026-12-02)
+// Fix: Expansion of transform matrix for radial gradients (2026-12-02)
 //--------------------------------------------------------------------------
 // Version 4.4.3
 // Fix: SVG Gradients some time use very long IDs  (2025-01-21)
@@ -531,6 +534,8 @@ if(isset($_POST['svgname'])||isset($_GET['svgname'])){
 						$graphobj['gradientcy']=numb((string)$attrs['cy'],2);
 						$graphobj['gradientr']=numb((string)$attrs['r'],2);
 
+						if(isset($attrs['gradientTransform'])) $graphobj['gradientTransform']=(string)$attrs['gradientTransform'];
+
 						// Either set second center to same as first center or use second center
 						if(isset($attrs['fx'])){
 								$graphobj['gradientfx']=numb((string)$attrs['fx'],2);
@@ -560,6 +565,9 @@ if(isset($_POST['svgname'])||isset($_GET['svgname'])){
 								$stopB=hexdec(substr($stopcolor,$hashpos+5,2));
 								if(strpos($stopcolor,"opacity:")>0){
 										$stopA=substr($stopcolor,strrpos($stopcolor,":")+1);
+										$stopcolor="RGBA(".$stopR.",".$stopG.",".$stopB.",".$stopA.")";
+								}else if(isset($attrs['stop-opacity'])){
+										$stopA=$attrs['stop-opacity'];
 										$stopcolor="RGBA(".$stopR.",".$stopG.",".$stopB.",".$stopA.")";
 								}else{
 										$stopcolor="RGB(".$stopR.",".$stopG.",".$stopB.")";
@@ -1267,7 +1275,32 @@ foreach ($graphobjs as $graphobj) {
             // Make code for handling gradients and stops
         }
 		}else if($graphobj['kind']=="radialGradient"){
+				if(isset($graphobj['gradientTransform'])){
+						$matrixwork=substr($graphobj['gradientTransform'],7,strlen($graphobj['gradientTransform'])-8);
+						if(strpos($matrixwork,",")>0){
+								$matrix=explode(",",$matrixwork);
+						}else{
+								$matrix=explode(" ",$matrixwork);
+						}
+
+            // Matrix 0 is X scale : Matrix 3 is Y scale
+            // Matrix 4 is X trans : Matrix 5 is Y trans
+
+						$x1=(($graphobj['gradientcx']*$matrix[0])+($graphobj['gradientcy']*$matrix[2])+$matrix[4]);
+						$y1=(($graphobj['gradientcx']*$matrix[1])+($graphobj['gradientcy']*$matrix[3])+$matrix[5]);
+						$x2=(($graphobj['gradientfx']*$matrix[0])+($graphobj['gradientfy']*$matrix[2])+$matrix[4]);
+						$y2=(($graphobj['gradientfx']*$matrix[1])+($graphobj['gradientfy']*$matrix[3])+$matrix[5]);
+            $r=$graphobj['gradientr']*$matrix[0];
+				
+						$graphobj['gradientcx']=$x1;
+						$graphobj['gradientcy']=$y1;
+						$graphobj['gradientfx']=$x2;
+						$graphobj['gradientfy']=$y2;
+						$graphobj['gradientr']=$r;
+				}
+
         if($coordsmode==0){
+
       				tabbedecho("var ".$graphobj['gradientid']."=ctx.createRadialGradient(".$graphobj['gradientcx'].",".$graphobj['gradientcy'].",0,".$graphobj['gradientfx'].",".$graphobj['gradientfy'].",".$graphobj['gradientr'].");\n",$tabs);
       				foreach($graphobj['stops'] as $key => $value){
       						tabbedecho($graphobj['gradientid'].".addColorStop(".$value[0].",'".$value[1]."');\n",$tabs);
